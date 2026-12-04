@@ -88,11 +88,11 @@
   <div class="container">
     <div>
       <h1>Valorant CN Veto → Liquipedia Wikitext</h1>
-      <div class="sub">Paste raw CN veto logs (and optionally <code>|opponent1=</code> / <code>|opponent2=</code> lines) to auto-align <code>t1map</code> and <code>t2map</code>.</div>
+      <div class="sub">Paste raw CN veto logs to format <code>|t1map</code> and <code>|t2map</code> for Liquipedia.</div>
     </div>
 
     <div class="panel">
-      <label>Team Order (auto-detected from TeamOpponent tags or veto order)</label>
+      <label>Team Order (defaults to veto order; edit or swap to match Liquipedia opponent1 / opponent2)</label>
       <div class="team-row">
         <input id="t1Input" placeholder="t1 (e.g. MXG)" />
         <button id="swapBtn" title="Swap t1 and t2">⇄ Swap t1 / t2</button>
@@ -106,10 +106,7 @@
           <label for="rawInput">Raw Veto Log (Paste Here)</label>
           <button id="clearBtn">Clear</button>
         </div>
-        <textarea id="rawInput" placeholder="|opponent1={{TeamOpponent|MXG}}
-|opponent2={{TeamOpponent|ZOP}}
-
-ZOP
+        <textarea id="rawInput" placeholder="ZOP
 莲华古城
 MXG
 天枢云阙
@@ -145,20 +142,10 @@ MXG
     const t2Input = document.getElementById("t2Input");
     const statusEl = document.getElementById("status");
 
-    let swapped = false;
-
     function parseVeto(keepManualTeams = false) {
       const text = rawInput.value;
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-      // 1. Check for Liquipedia TeamOpponent tags in pasted text
-      let opp1 = null, opp2 = null;
-      const opp1Match = text.match(/\|opponent1\s*=\s*\{\{TeamOpponent\|([^}|]+)/i);
-      const opp2Match = text.match(/\|opponent2\s*=\s*\{\{TeamOpponent\|([^}|]+)/i);
-      if (opp1Match) opp1 = opp1Match[1].trim();
-      if (opp2Match) opp2 = opp2Match[1].trim();
-
-      // 2. Parse veto sequence
       const events = []; // { team, action, map }
       let decider = null;
       let expectingDecider = false;
@@ -166,8 +153,6 @@ MXG
       let currentAction = "Ban";
 
       for (const line of lines) {
-        // Skip Liquipedia template lines & winrate/separator clutter
-        if (line.startsWith("|")) continue;
         if (line === "·" || line === "-") continue;
         if (/^\d+(\.\d+)?\s*%?(\s*\(\d+\/\d+\))?$/.test(line)) continue;
         if (/^%\s*\(\d+\/\d+\)$/.test(line)) continue;
@@ -191,7 +176,6 @@ MXG
           continue;
         }
 
-        // Check for "TEAM · Ban" or "TEAM · Pick" on single line
         const inlineMatch = line.match(/^([A-Za-z0-9_-]+)\s*·\s*(Ban|Pick)$/i);
         if (inlineMatch) {
           currentTeam = inlineMatch[1];
@@ -204,31 +188,25 @@ MXG
           continue;
         }
 
-        // Otherwise treat short alphanumeric token as team tag
         if (/^[A-Za-z0-9_-]{2,12}$/.test(line)) {
           currentTeam = line;
           currentAction = "Ban";
         }
       }
 
-      // 3. Determine t1 and t2
       const detectedTeams = [...new Set(events.map(e => e.team))];
-      let t1 = keepManualTeams && t1Input.value.trim() ? t1Input.value.trim() : (opp1 || detectedTeams[0] || "");
-      let t2 = keepManualTeams && t2Input.value.trim() ? t2Input.value.trim() : (opp2 || detectedTeams[1] || "");
-
-      if (swapped) [t1, t2] = [t2, t1];
+      let t1 = keepManualTeams && t1Input.value.trim() ? t1Input.value.trim() : (detectedTeams[0] || "");
+      let t2 = keepManualTeams && t2Input.value.trim() ? t2Input.value.trim() : (detectedTeams[1] || "");
 
       if (!keepManualTeams) {
         t1Input.value = t1;
         t2Input.value = t2;
       }
 
-      // 4. Bucket bans per team
       const bans = events.filter(e => e.action.toLowerCase() === "ban");
       const t1Maps = bans.filter(e => e.team.toLowerCase() === t1.toLowerCase()).map(e => e.map);
       const t2Maps = bans.filter(e => e.team.toLowerCase() === t2.toLowerCase()).map(e => e.map);
 
-      // 5. Auto-infer decider if omitted and 6 unique maps were used
       let inferredNote = "";
       if (!decider && events.length === 6) {
         const used = new Set(events.map(e => e.map));
@@ -239,13 +217,12 @@ MXG
         }
       }
 
-      // 6. Format output
       const maxSlots = Math.max(t1Maps.length, t2Maps.length);
       const outLines = [];
       for (let i = 0; i < maxSlots; i++) {
         const m1 = t1Maps[i] || "";
         const m2 = t2Maps[i] || "";
-        const prefix = i === 0 ? "t1map1" : `        |t1map${i + 1}`;
+        const prefix = i === 0 ? "|t1map1" : `        |t1map${i + 1}`;
         outLines.push(`${prefix}=${m1}|t2map${i + 1}=${m2}`);
       }
       if (decider) {
@@ -253,13 +230,10 @@ MXG
       }
 
       output.value = outLines.join("\n");
-      statusEl.textContent = [
-        opp1 && opp2 ? `Matched TeamOpponent order (${opp1} vs ${opp2})` : "",
-        inferredNote
-      ].filter(Boolean).join(" • ");
+      statusEl.textContent = inferredNote;
     }
 
-    rawInput.addEventListener("input", () => { swapped = false; parseVeto(false); });
+    rawInput.addEventListener("input", () => parseVeto(false));
     t1Input.addEventListener("input", () => parseVeto(true));
     t2Input.addEventListener("input", () => parseVeto(true));
 
@@ -276,7 +250,6 @@ MXG
       t2Input.value = "";
       output.value = "";
       statusEl.textContent = "";
-      swapped = false;
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
