@@ -267,13 +267,6 @@ FCY ban Summit; MNM ban Bind; FCY pick Lotus; MNM pick Haven; FCY ban Sunset; MN
         }
       }
 
-      let firstpick = "";
-      if (events.length > 0) {
-        const firstActor = events[0].team.toLowerCase();
-        if (firstActor === t1.toLowerCase()) firstpick = "1";
-        else if (firstActor === t2.toLowerCase()) firstpick = "2";
-      }
-
       const t1Actions = events
         .filter(e => e.team.toLowerCase() === t1.toLowerCase())
         .map(e => e.action.toLowerCase());
@@ -282,7 +275,6 @@ FCY ban Summit; MNM ban Bind; FCY pick Lotus; MNM pick Haven; FCY ban Sunset; MN
       const maxSlots = Math.max(t1Maps.length, t2Maps.length);
       const outLines = [];
 
-      if (firstpick) outLines.push(`        |firstpick=${firstpick}`);
       if (t1Actions.length > 0) outLines.push(`        |types=${t1Actions.join(",")}`);
 
       for (let i = 0; i < maxSlots; i++) {
