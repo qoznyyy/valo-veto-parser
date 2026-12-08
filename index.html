@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Valorant Veto → Liquipedia Parser</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -67,28 +66,7 @@
       gap: 8px;
       align-items: center;
     }
-    .ocr-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .ocr-controls {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .ocr-preview {
-      max-height: 90px;
-      max-width: 180px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      display: none;
-      object-fit: cover;
-    }
-    button, .file-label {
+    button {
       background: var(--btn);
       color: var(--text);
       border: 1px solid var(--border);
@@ -98,33 +76,19 @@
       font-size: 0.82rem;
       font-family: system-ui, sans-serif;
       font-weight: 600;
-      display: inline-block;
     }
-    button:hover, .file-label:hover { background: var(--btn-hover); }
+    button:hover { background: var(--btn-hover); }
     button.primary { background: var(--accent); border-color: var(--accent); }
     button.primary:hover { background: var(--accent-hover); }
     .actions { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
     .status { font-size: 0.78rem; color: #38bdf8; font-family: system-ui, sans-serif; }
-    .ocr-status { font-size: 0.78rem; color: #fbbf24; font-family: system-ui, sans-serif; }
   </style>
 </head>
 <body>
   <div class="container">
     <div>
       <h1>Valorant Veto → Liquipedia Wikitext</h1>
-      <div class="sub">Supports <code>web.haojiao.cc</code>, <code>vlr.gg</code>, and experimental broadcast screenshot OCR.</div>
-    </div>
-
-    <div class="panel">
-      <div class="ocr-row">
-        <div class="ocr-controls">
-          <label class="file-label" for="imgInput">Upload Screenshot</label>
-          <input id="imgInput" type="file" accept="image/*" hidden />
-          <span class="sub" style="margin: 0;">or paste image anywhere (<code>Ctrl+V</code>)</span>
-        </div>
-        <img id="ocrPreview" class="ocr-preview" alt="Screenshot preview" />
-      </div>
-      <div id="ocrStatus" class="ocr-status">OCR ready (loads ~15–20 MB chi_sim + eng data on first run).</div>
+      <div class="sub">Supports <code>web.haojiao.cc</code> and <code>vlr.gg</code> veto logs.</div>
     </div>
 
     <div class="panel">
@@ -139,7 +103,7 @@
     <div class="grid">
       <div class="panel">
         <div class="actions">
-          <label for="rawInput">Raw Veto Log (web.haojiao.cc, vlr.gg, or OCR)</label>
+          <label for="rawInput">Raw Veto Log (web.haojiao.cc or vlr.gg)</label>
           <button id="clearBtn">Clear</button>
         </div>
         <textarea id="rawInput" placeholder="Example 1 (web.haojiao.cc):
@@ -185,68 +149,6 @@ FCY ban Summit; MNM ban Bind; FCY pick Lotus; MNM pick Haven; FCY ban Sunset; MN
     const t1Input = document.getElementById("t1Input");
     const t2Input = document.getElementById("t2Input");
     const statusEl = document.getElementById("status");
-    const ocrStatusEl = document.getElementById("ocrStatus");
-    const ocrPreview = document.getElementById("ocrPreview");
-    const imgInput = document.getElementById("imgInput");
-
-    let ocrBusy = false;
-
-    async function runOcrOnImage(source) {
-      if (ocrBusy) return;
-      ocrBusy = true;
-      ocrStatusEl.textContent = "Initializing OCR worker (chi_sim + eng)...";
-
-      try {
-        if (typeof source === "string") {
-          ocrPreview.src = source;
-          ocrPreview.style.display = "block";
-        } else if (source instanceof Blob || source instanceof File) {
-          ocrPreview.src = URL.createObjectURL(source);
-          ocrPreview.style.display = "block";
-        }
-
-        const result = await Tesseract.recognize(source, "chi_sim+eng", {
-          logger: m => {
-            if (m.status === "recognizing text" && typeof m.progress === "number") {
-              ocrStatusEl.textContent = `Recognizing text: ${Math.round(m.progress * 100)}%`;
-            } else if (m.status) {
-              ocrStatusEl.textContent = `OCR: ${m.status}`;
-            }
-          }
-        });
-
-        const extracted = (result?.data?.text || "").trim();
-        rawInput.value = extracted;
-        parseVeto(false);
-        ocrStatusEl.textContent = extracted
-          ? "OCR complete — check raw text on the left and adjust if needed."
-          : "OCR finished, but no text was detected.";
-      } catch (err) {
-        ocrStatusEl.textContent = `OCR error: ${err.message || err}`;
-      } finally {
-        ocrBusy = false;
-      }
-    }
-
-    imgInput.addEventListener("change", e => {
-      const file = e.target.files?.[0];
-      if (file) runOcrOnImage(file);
-    });
-
-    window.addEventListener("paste", e => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type.startsWith("image/")) {
-          const blob = item.getAsFile();
-          if (blob) {
-            e.preventDefault();
-            runOcrOnImage(blob);
-          }
-          break;
-        }
-      }
-    });
 
     function capitalizeMap(name) {
       if (!name) return "";
@@ -406,8 +308,6 @@ FCY ban Summit; MNM ban Bind; FCY pick Lotus; MNM pick Haven; FCY ban Sunset; MN
       t2Input.value = "";
       output.value = "";
       statusEl.textContent = "";
-      ocrPreview.style.display = "none";
-      ocrPreview.src = "";
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
