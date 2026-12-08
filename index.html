@@ -118,7 +118,7 @@ Ban
 ...
 
 Example 2 (vlr.gg):
-FCY ban Summit; MNM ban Bind; FCY pick Lotus; MNM pick Haven; FCY ban Sunset; MNM ban Corrode; Abyss remains"></textarea>
+LOUD ban Ascent; LOUD ban Split; LOUD pick Summit; VIT pick Lotus; LOUD pick Sunset; VIT pick Haven; Abyss remains"></textarea>
       </div>
 
       <div class="panel">
@@ -267,20 +267,14 @@ FCY ban Summit; MNM ban Bind; FCY pick Lotus; MNM pick Haven; FCY ban Sunset; MN
         }
       }
 
-      const t1Actions = events
-        .filter(e => e.team.toLowerCase() === t1.toLowerCase())
-        .map(e => e.action.toLowerCase());
-      if (decider && t1Actions.length > 0) t1Actions.push("decider");
-
       const maxSlots = Math.max(t1Maps.length, t2Maps.length);
       const outLines = [];
-
-      if (t1Actions.length > 0) outLines.push(`        |types=${t1Actions.join(",")}`);
 
       for (let i = 0; i < maxSlots; i++) {
         const m1 = t1Maps[i] || "";
         const m2 = t2Maps[i] || "";
-        outLines.push(`        |t1map${i + 1}=${m1}|t2map${i + 1}=${m2}`);
+        const prefix = i === 0 ? "|t1map1" : `        |t1map${i + 1}`;
+        outLines.push(`${prefix}=${m1}|t2map${i + 1}=${m2}`);
       }
       if (decider) {
         outLines.push(`        |decider=${decider}`);
